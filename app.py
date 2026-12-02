@@ -11,9 +11,14 @@ Serves:
 
 from __future__ import annotations
 
+import argparse
 import base64
 import json
+import os
 import secrets
+import threading
+import time
+import webbrowser
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -40,6 +45,15 @@ TEMPLATES_DIR = BASE_DIR / "templates"
 QA_DB_PATH = DATA_DIR / "qa_db.json"
 STUDY_BUNDLE_PATH = DATA_DIR / "study_bundle.json"
 README_PATH = BASE_DIR / "README.md"
+
+# Auto-bootstrap data, diagrams, and encrypted assets if missing
+if not QA_DB_PATH.exists() or not STUDY_BUNDLE_PATH.exists():
+    from data.build_db import build_all
+    build_all()
+
+if not (STATIC_DIR / "images" / "fullstack_end_to_end_arch.png").exists():
+    from generate_diagrams import generate_all
+    generate_all(BASE_DIR)
 
 # Ensure encrypted assets exist at boot
 MASTER_KEY = get_or_create_master_key(ENC_DIR / ".master.key")
@@ -185,5 +199,19 @@ async def health() -> Dict[str, Any]:
     }
 
 
+def _open_browser_when_ready(url: str) -> None:
+    def _runner() -> None:
+        time.sleep(1.2)
+        webbrowser.open(url)
+    threading.Thread(target=_runner, daemon=True).start()
+
+
 if __name__ == "__main__":
-    uvicorn.run("app:app", host="127.0.0.1", port=8000, reload=False)
+    parser = argparse.ArgumentParser(description="Run Fullstack Solution Architect Web Portal")
+    parser.add_argument("--host", default=os.getenv("HOST", "127.0.0.1"))
+    parser.add_argument("--port", type=int, default=int(os.getenv("PORT", "8000")))
+    parser.add_argument("--open", action="store_true", help="Open portal in default browser")
+    args = parser.parse_args()
+    if args.open:
+        _open_browser_when_ready(f"http://{args.host}:{args.port}")
+    uvicorn.run("app:app", host=args.host, port=args.port, reload=False)

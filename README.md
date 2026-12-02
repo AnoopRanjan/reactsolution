@@ -28,13 +28,11 @@ Serving the portal via **Python + FastAPI + Uvicorn** ensures:
 - **Dynamic ML / RAG / LLM + Invisible Proxy Search Bot:** Bottom-right assistant widget (minimized on load; opens on hover/click) powered by NumPy TF-IDF/BM25 RAG over `data/qa_db.json` + Website content + an invisible server-side web proxy fallback.
 
 ```bash
-# 1. Build/refresh the 250-scenario JSON DB and encrypted assets
-python data/build_db.py
+# Option A (Windows One-Click): Double-click START_PORTAL.bat
+# Option B (Direct CLI — auto-builds & opens your browser):
+python app.py --open
 
-# 2. Start the FastAPI server
-python app.py
-
-# 3. Open in your browser
+# Or open manually at:
 # http://127.0.0.1:8000
 ```
 
