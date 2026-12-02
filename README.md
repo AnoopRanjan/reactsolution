@@ -1,0 +1,2 @@
+# reactsolution
+FULL_STACK_REACT_SOLUTION_ARCHITECT
