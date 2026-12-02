@@ -9,6 +9,8 @@
   const state = loadProgress();
   let activeTab = state.activeTab || (DATA.sections[0] ? DATA.sections[0].id : "summary");
   let activeVideoBySection = {};
+  let videoPrivacyMode = false;
+  let speakingVideoKey = null;
   let activeDiagramBySection = {};
   let pageByScope = {};
   let filtersByScope = {};
@@ -63,8 +65,10 @@
     let s = escHtml(text);
     s = s.replace(/`([^`]+)`/g, "<code>$1</code>");
     s = s.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
-    s = s.replace(/_([^_]+)_/g, "<em>$1</em>");
+    s = s.replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<em>$2</em>");
+    s = s.replace(/(^|[^_])_([^_\n]+)_/g, "$1<em>$2</em>");
     s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+    s = s.replace(/\[([^\]]+)\]\(#([^)]+)\)/g, '<a href="#$2" data-scroll="$2">$1</a>');
     return s;
   }
 
@@ -132,7 +136,7 @@
         flushList();
         const level = hMatch[1].length;
         const title = hMatch[2].trim();
-        const slug = "sec-" + title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+        const slug = title.toLowerCase().replace(/[^a-z0-9\s-]/g, "").trim().replace(/\s+/g, "-");
         if (level <= 2) toc.push({ level, title, slug });
         out.push(`<h${level} id="${slug}">${formatInlineMd(title)}</h${level}>`);
         continue;
@@ -364,8 +368,9 @@
     const vidIdx = activeVideoBySection[sec.id] || 0;
     const activeVid = sec.videos[vidIdx] || sec.videos[0];
     const diagMode = activeDiagramBySection[sec.id] || "flowchart";
-    const originParam = encodeURIComponent(window.location.origin);
-    const embedSrc = `https://www.youtube.com/embed/${activeVid.youtube_id}?rel=0&modestbranding=1&enablejsapi=1&origin=${originParam}`;
+    const embedHost = videoPrivacyMode ? "https://www.youtube-nocookie.com" : "https://www.youtube.com";
+    const embedSrc = `${embedHost}/embed/${activeVid.youtube_id}?rel=0&modestbranding=1&playsinline=1`;
+    const isSpeaking = speakingVideoKey === `${sec.id}:${activeVid.youtube_id}`;
 
     const sectionQuestions = DATA.questions.filter((q) => q.section === sec.id);
 
@@ -405,9 +410,17 @@
       <section class="section-block">
         <div class="section-header">
           <h2>🎬 Official YouTube Videos &amp; Official Content Synopsis</h2>
-          <a class="btn btn-sm" href="https://www.youtube.com/watch?v=${activeVid.youtube_id}" target="_blank" rel="noopener noreferrer">
-            Watch on YouTube ↗
-          </a>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn btn-sm ${videoPrivacyMode ? "btn-primary" : ""}" data-action="toggle-video-privacy" title="Switch between youtube.com and youtube-nocookie.com embed hosts">
+              ${videoPrivacyMode ? "🛡 Privacy Embed: ON" : "🌐 Standard Embed"}
+            </button>
+            <button class="btn btn-sm ${isSpeaking ? "btn-primary" : ""}" data-action="speak-synopsis" data-sec="${sec.id}" data-vid="${activeVid.youtube_id}">
+              ${isSpeaking ? "⏹ Stop Audio Briefing" : "🔊 Audio Briefing"}
+            </button>
+            <a class="btn btn-sm" href="https://www.youtube.com/watch?v=${activeVid.youtube_id}" target="_blank" rel="noopener noreferrer">
+              Watch on YouTube ↗
+            </a>
+          </div>
         </div>
         <div class="card">
           <div class="video-theater">
@@ -685,8 +698,12 @@
     else if (activeSec) mainHtml = renderModuleView(activeSec);
 
     root.innerHTML = `
-      ${renderTopBar()}
-      <main class="container">${mainHtml}</main>
+      <div class="app-shell">
+        ${renderTopBar()}
+        <div class="main-scroll" id="main-scroll">
+          <main class="container">${mainHtml}</main>
+        </div>
+      </div>
       ${renderBotDock()}
       <div class="modal-backdrop" id="img-modal">
         <div class="modal-content">
@@ -717,7 +734,8 @@
         activeTab = btn.getAttribute("data-tab");
         saveProgress();
         renderApp();
-        window.scrollTo({ top: 0, behavior: "smooth" });
+        const scroller = document.getElementById("main-scroll");
+        if (scroller) scroller.scrollTo({ top: 0, behavior: "smooth" });
       });
     });
 
@@ -730,7 +748,8 @@
     });
 
     document.querySelectorAll("[data-scroll]").forEach((link) => {
-      link.addEventListener("click", () => {
+      link.addEventListener("click", (e) => {
+        e.preventDefault();
         const target = document.getElementById(link.getAttribute("data-scroll"));
         if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
       });
@@ -738,7 +757,42 @@
 
     document.querySelectorAll("[data-action='select-video']").forEach((btn) => {
       btn.addEventListener("click", () => {
+        if (window.speechSynthesis) window.speechSynthesis.cancel();
+        speakingVideoKey = null;
         activeVideoBySection[btn.getAttribute("data-sec")] = Number(btn.getAttribute("data-idx"));
+        renderApp();
+      });
+    });
+
+    document.querySelectorAll("[data-action='toggle-video-privacy']").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        videoPrivacyMode = !videoPrivacyMode;
+        renderApp();
+      });
+    });
+
+    document.querySelectorAll("[data-action='speak-synopsis']").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const secId = btn.getAttribute("data-sec");
+        const vidId = btn.getAttribute("data-vid");
+        const key = `${secId}:${vidId}`;
+        if (!window.speechSynthesis) return;
+        if (speakingVideoKey === key) {
+          window.speechSynthesis.cancel();
+          speakingVideoKey = null;
+          renderApp();
+          return;
+        }
+        const secObj = DATA.sections.find((s) => s.id === secId);
+        const vidObj = secObj && secObj.videos.find((v) => v.youtube_id === vidId);
+        if (!vidObj) return;
+        window.speechSynthesis.cancel();
+        const text = `${vidObj.title}. Official source: ${vidObj.channel}. ${vidObj.synopsis} Key takeaways: ${vidObj.takeaways.join(". ")}`;
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.rate = 1.02;
+        utter.onend = () => { speakingVideoKey = null; renderApp(); };
+        speakingVideoKey = key;
+        window.speechSynthesis.speak(utter);
         renderApp();
       });
     });

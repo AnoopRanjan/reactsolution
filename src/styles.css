@@ -33,12 +33,25 @@ a { color: var(--accent); text-decoration: none; }
 a:hover { text-decoration: underline; }
 
 /* Top Header */
+.app-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  overflow: hidden;
+}
+
+.main-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
 .topbar {
-  position: sticky;
-  top: 0;
-  z-index: 40;
-  backdrop-filter: blur(14px);
-  background: rgba(7, 11, 20, 0.86);
+  flex-shrink: 0;
+  position: relative;
+  z-index: 80;
+  background: rgba(7, 11, 20, 0.96);
   border-bottom: 1px solid var(--border);
 }
 
@@ -156,9 +169,8 @@ a:hover { text-decoration: underline; }
   margin: 0 auto;
   padding: 0 22px 12px;
   display: flex;
-  gap: 8px;
-  overflow-x: auto;
-  scrollbar-width: thin;
+  flex-wrap: wrap;
+  gap: 7px;
 }
 
 .tab-btn {
@@ -166,15 +178,15 @@ a:hover { text-decoration: underline; }
   border: 1px solid var(--border);
   background: rgba(17, 26, 46, 0.75);
   color: var(--text-muted);
-  padding: 8px 14px;
-  border-radius: 10px;
-  font-size: 0.83rem;
+  padding: 6px 11px;
+  border-radius: 9px;
+  font-size: 0.79rem;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.16s ease;
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
 }
 
 .tab-btn:hover {
@@ -197,6 +209,8 @@ a:hover { text-decoration: underline; }
 
 /* Main Container */
 .container {
+  position: relative;
+  z-index: 1;
   max-width: 1420px;
   margin: 0 auto;
   padding: 22px 22px 110px;
@@ -314,6 +328,8 @@ a:hover { text-decoration: underline; }
 
 .video-frame-wrap {
   position: relative;
+  z-index: 1;
+  isolation: isolate;
   width: 100%;
   aspect-ratio: 16 / 9;
   border-radius: 12px;
@@ -642,12 +658,12 @@ a:hover { text-decoration: underline; }
 
 .readme-toc {
   position: sticky;
-  top: 112px;
+  top: 18px;
   background: var(--bg-card);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 14px;
-  max-height: calc(100vh - 140px);
+  max-height: calc(100vh - 170px);
   overflow-y: auto;
 }
 
@@ -673,16 +689,20 @@ a:hover { text-decoration: underline; }
 }
 
 .readme-body {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: break-word;
   background: var(--bg-card);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  padding: 26px 30px;
+  padding: 26px 28px;
 }
 
 .readme-body h1, .readme-body h2, .readme-body h3 {
   color: #f8fafc;
   margin-top: 1.4em;
   margin-bottom: 0.5em;
+  scroll-margin-top: 125px;
 }
 
 .readme-body h1:first-child { margin-top: 0; }
@@ -693,7 +713,9 @@ a:hover { text-decoration: underline; }
 }
 
 .readme-body table {
-  width: 100%;
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
   border-collapse: collapse;
   margin: 14px 0;
   font-size: 0.85rem;

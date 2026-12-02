@@ -499,13 +499,13 @@ SECTIONS: List[Dict[str, Any]] = [
                 ]
             },
             {
-                "youtube_id": "zT37_17e1lY",
-                "title": "AWS re:Invent — The Well-Architected Way (ARC210)",
+                "youtube_id": "jtjEWlGkwjQ",
+                "title": "AWS re:Invent 2024 — Are You Well-Architected? (TNC206)",
                 "channel": "AWS Events Official",
                 "duration": "Official re:Invent",
                 "synopsis": (
                     "Official AWS Well-Architected Framework session demonstrating how Principal Architects evaluate trade-offs "
-                    "across reliability, security, and cost using the Well-Architected Tool and automated governance."
+                    "across the 6 pillars (Reliability, Security, Cost, Performance, Ops, Sustainability) using the Well-Architected Tool."
                 ),
                 "takeaways": [
                     "Design for failure using cellular architectures and shuffle sharding to bound noisy-neighbor blast radius.",
@@ -621,7 +621,7 @@ SECTIONS: List[Dict[str, Any]] = [
         ],
         "videos": [
             {
-                "youtube_id": "SRIuuapxQUw",
+                "youtube_id": "PftRBoqjhZM",
                 "title": "What is Delta Lake? — Official Databricks Lakehouse Architecture",
                 "channel": "Databricks Official",
                 "duration": "Official Overview",

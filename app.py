@@ -119,6 +119,8 @@ async def serve_index() -> HTMLResponse:
         headers={
             "Cache-Control": "no-store",
             "Referrer-Policy": "strict-origin-when-cross-origin",
+            "Content-Security-Policy": "frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com;",
+            "Permissions-Policy": 'autoplay=(self "https://www.youtube.com" "https://www.youtube-nocookie.com"), fullscreen=(self "https://www.youtube.com" "https://www.youtube-nocookie.com")',
         },
     )
 
@@ -187,6 +189,55 @@ async def download_json_db(section: str = Query(default="all")) -> Response:
         media_type="application/json",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
+
+
+@app.get("/api/videos")
+async def list_videos() -> Dict[str, Any]:
+    """Return all curated official module videos with standard and privacy-enhanced embed URLs."""
+    if not STUDY_BUNDLE_PATH.exists():
+        raise HTTPException(status_code=404, detail="study_bundle.json not found")
+    bundle = json.loads(STUDY_BUNDLE_PATH.read_text(encoding="utf-8"))
+    catalog = []
+    for sec in bundle.get("sections", []):
+        for v in sec.get("videos", []):
+            vid = v.get("youtube_id", "")
+            catalog.append({
+                "section": sec.get("id"),
+                "section_title": sec.get("short_title"),
+                "youtube_id": vid,
+                "title": v.get("title"),
+                "channel": v.get("channel"),
+                "embed_url": f"https://www.youtube.com/embed/{vid}?rel=0&modestbranding=1&playsinline=1",
+                "nocookie_embed_url": f"https://www.youtube-nocookie.com/embed/{vid}?rel=0&modestbranding=1&playsinline=1",
+                "watch_url": f"https://www.youtube.com/watch?v={vid}",
+            })
+    return {"total_videos": len(catalog), "videos": catalog}
+
+
+@app.get("/api/videos/oembed/{youtube_id}")
+async def check_video_oembed(youtube_id: str) -> Dict[str, Any]:
+    """Verify live YouTube oEmbed metadata for an 11-char video ID."""
+    import re
+    import httpx
+
+    if not re.fullmatch(r"[A-Za-z0-9_-]{11}", youtube_id):
+        raise HTTPException(status_code=400, detail="Invalid 11-character YouTube video ID")
+    oembed_url = f"https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v={youtube_id}&format=json"
+    try:
+        async with httpx.AsyncClient(timeout=6.0) as client:
+            resp = await client.get(oembed_url)
+            if resp.status_code == 200:
+                meta = resp.json()
+                return {
+                    "ok": True,
+                    "youtube_id": youtube_id,
+                    "title": meta.get("title"),
+                    "author_name": meta.get("author_name"),
+                    "embed_url": f"https://www.youtube.com/embed/{youtube_id}?rel=0&modestbranding=1&playsinline=1",
+                }
+            return {"ok": False, "youtube_id": youtube_id, "status_code": resp.status_code}
+    except Exception as exc:
+        return {"ok": False, "youtube_id": youtube_id, "error": str(exc)}
 
 
 @app.get("/api/health")

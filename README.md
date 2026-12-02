@@ -86,8 +86,8 @@ When an interviewer says *"Design a multi-tenant global analytics & transactiona
 1. **Minutes 0–5 · Clarify Functional & Non-Functional Requirements:**
    - DAU/MAU, Peak QPS (reads vs writes — e.g. 10:1 read-heavy), Payload size, Latency SLO (`p99 < 150ms`), Availability (`99.99%` = 52 mins downtime/yr), RPO/RTO, Compliance (PCI/HIPAA/GDPR residency).
 2. **Minutes 5–10 · Back-of-the-Envelope Capacity Math:**
-   - $1\text{M DAU} \approx 12\text{ avg RPS}$, peak $5\times \approx 60\text{ RPS}$ (or $100\text{M}$ events/day $\approx 1{,}150\text{ writes/s}$, peak $5{,}000\text{ writes/s}$).
-   - Storage: $100\text{M rows/day} \times 500\text{ B} = 50\text{ GB/day} \approx 18\text{ TB/year}$ raw -> Parquet/Delta Snappy/Zstd compresses ~4–6x ($\approx 3.5\text{ TB/year}$ on S3).
+   - **Traffic:** 1M DAU ≈ 12 avg RPS, peak 5x ≈ 60 RPS (or 100M events/day ≈ 1,150 writes/s, peak 5,000 writes/s).
+   - **Storage:** 100M rows/day × 500 B = 50 GB/day ≈ 18 TB/year raw -> Parquet/Delta Snappy/Zstd compresses ~4–6x (≈ 3.5 TB/year on S3).
 3. **Minutes 10–25 · High-Level Architecture & Data Flow:**
    - Draw Edge (CloudFront/React) -> API (ALB/FastAPI) -> OLTP (RDS Proxy/Aurora) -> Async Bus (SQS/Kinesis) -> Lakehouse (S3/Databricks).
 4. **Minutes 25–40 · Deep Dives (Proactively volunteer bottlenecks!):**

@@ -130,3 +130,64 @@ def test_json_db_download_and_rag_bot() -> None:
     assert body["confidence"] > 0.2
     assert len(body["answer"]) > 50
     assert len(body["sources"]) >= 1
+
+
+def test_embedded_videos_catalog_headers_and_oembed_unit(monkeypatch) -> None:
+    import re
+
+    # 1. Verify index response sets YouTube-compatible CSP, Referrer-Policy & Permissions-Policy
+    idx_resp = asyncio.run(_get("/"))
+    assert idx_resp.status_code == 200
+    csp = idx_resp.headers.get("content-security-policy", "")
+    assert "https://www.youtube.com" in csp
+    assert "https://www.youtube-nocookie.com" in csp
+    assert idx_resp.headers.get("referrer-policy") == "strict-origin-when-cross-origin"
+
+    # 2. Verify /api/videos returns 12 valid official videos across all 5 sections
+    vid_resp = asyncio.run(_get("/api/videos"))
+    assert vid_resp.status_code == 200
+    vdata = vid_resp.json()
+    assert vdata["total_videos"] == 12
+    sections_seen = set()
+    for item in vdata["videos"]:
+        sections_seen.add(item["section"])
+        assert re.fullmatch(r"[A-Za-z0-9_-]{11}", item["youtube_id"]), f"Invalid ID: {item['youtube_id']}"
+        assert item["embed_url"].startswith(f"https://www.youtube.com/embed/{item['youtube_id']}?")
+        assert item["nocookie_embed_url"].startswith(f"https://www.youtube-nocookie.com/embed/{item['youtube_id']}?")
+        assert "playsinline=1" in item["embed_url"]
+    assert sections_seen == {"react", "fastapi", "aurora_rds", "aws_arch", "databricks_storage"}
+
+    # 3. Verify decrypted app.js includes embed hosts, strict-origin-when-cross-origin & privacy toggle
+    js_env = asyncio.run(_get("/api/secure-asset/app.js")).json()
+    js_code = unpack_envelope(js_env, portal_app.SESSION_KEY).decode("utf-8")
+    assert "https://www.youtube.com" in js_code
+    assert "https://www.youtube-nocookie.com" in js_code
+    assert 'referrerpolicy="strict-origin-when-cross-origin"' in js_code
+    assert "toggle-video-privacy" in js_code
+    assert "speak-synopsis" in js_code
+
+    # 4. Unit test /api/videos/oembed/{id} input validation & mocked oEmbed lookup
+    bad_resp = asyncio.run(_get("/api/videos/oembed/not-valid"))
+    assert bad_resp.status_code == 400
+
+    class _MockResponse:
+        status_code = 200
+        def json(self):
+            return {"title": "What is Delta Lake?", "author_name": "Databricks"}
+
+    class _MockAsyncClient:
+        def __init__(self, *args, **kwargs):
+            pass
+        async def __aenter__(self):
+            return self
+        async def __aexit__(self, *args):
+            return False
+        async def get(self, url):
+            assert "PftRBoqjhZM" in url
+            return _MockResponse()
+
+    monkeypatch.setattr(httpx, "AsyncClient", _MockAsyncClient)
+    ok_body = asyncio.run(portal_app.check_video_oembed("PftRBoqjhZM"))
+    assert ok_body["ok"] is True
+    assert ok_body["author_name"] == "Databricks"
+    assert ok_body["embed_url"] == "https://www.youtube.com/embed/PftRBoqjhZM?rel=0&modestbranding=1&playsinline=1"
