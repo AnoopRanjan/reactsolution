@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <title>Fullstack Solution Architect Academy · Encrypted Study &amp; RAG Portal</title>
+  <style id="boot-styles">
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: #070b14;
+      color: #f1f5f9;
+      font-family: Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
+    }
+    #vault-loader {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      text-align: center;
+      padding: 24px;
+    }
+    .vault-spinner {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: 3px solid rgba(56, 189, 248, 0.2);
+      border-top-color: #38bdf8;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .vault-title { font-size: 1.15rem; font-weight: 700; letter-spacing: 0.02em; }
+    .vault-sub { font-size: 0.88rem; color: #94a3b8; max-width: 440px; }
+    .vault-err { color: #f87171; background: rgba(239, 68, 68, 0.12); padding: 12px 18px; border-radius: 10px; border: 1px solid rgba(239, 68, 68, 0.35); display: none; }
+  </style>
+  <style id="decrypted-styles"></style>
+</head>
+<body>
+  <div id="vault-loader">
+    <div class="vault-spinner"></div>
+    <div class="vault-title">Decrypting Solution Architect Study Vault…</div>
+    <div class="vault-sub" id="vault-status">Verifying SHA256-CTR + HMAC-SHA256 encrypted CSS, JavaScript, 250 Scenario DB &amp; Playbook…</div>
+    <div class="vault-err" id="vault-error"></div>
+  </div>
+  <div id="app" style="display:none;"></div>
+
+  <script id="__vault_boot__" type="application/json">__VAULT_BOOT_JSON__</script>
+  <script>
+    (function () {
+      "use strict";
+
+      const K = new Uint32Array([
+        0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+        0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+        0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+        0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+        0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+        0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+        0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+        0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2
+      ]);
+
+      function rotr(x, n) { return (x >>> n) | (x << (32 - n)); }
+
+      function sha256(bytes) {
+        const len = bytes.length;
+        const bitLenHi = Math.floor((len * 8) / 4294967296);
+        const bitLenLo = (len * 8) >>> 0;
+        const paddedLen = Math.ceil((len + 9) / 64) * 64;
+        const buf = new Uint8Array(paddedLen);
+        buf.set(bytes);
+        buf[len] = 0x80;
+        const dv = new DataView(buf.buffer);
+        dv.setUint32(paddedLen - 8, bitLenHi, false);
+        dv.setUint32(paddedLen - 4, bitLenLo, false);
+
+        const H = new Uint32Array([
+          0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
+          0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19
+        ]);
+        const W = new Uint32Array(64);
+
+        for (let off = 0; off < paddedLen; off += 64) {
+          for (let i = 0; i < 16; i++) W[i] = dv.getUint32(off + i * 4, false);
+          for (let i = 16; i < 64; i++) {
+            const s0 = rotr(W[i - 15], 7) ^ rotr(W[i - 15], 18) ^ (W[i - 15] >>> 3);
+            const s1 = rotr(W[i - 2], 17) ^ rotr(W[i - 2], 19) ^ (W[i - 2] >>> 10);
+            W[i] = (W[i - 16] + s0 + W[i - 7] + s1) >>> 0;
+          }
+          let [a, b, c, d, e, f, g, h] = H;
+          for (let i = 0; i < 64; i++) {
+            const S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
+            const ch = (e & f) ^ (~e & g);
+            const temp1 = (h + S1 + ch + K[i] + W[i]) >>> 0;
+            const S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
+            const maj = (a & b) ^ (a & c) ^ (b & c);
+            const temp2 = (S0 + maj) >>> 0;
+            h = g; g = f; f = e; e = (d + temp1) >>> 0;
+            d = c; c = b; b = a; a = (temp1 + temp2) >>> 0;
+          }
+          H[0] = (H[0] + a) >>> 0; H[1] = (H[1] + b) >>> 0;
+          H[2] = (H[2] + c) >>> 0; H[3] = (H[3] + d) >>> 0;
+          H[4] = (H[4] + e) >>> 0; H[5] = (H[5] + f) >>> 0;
+          H[6] = (H[6] + g) >>> 0; H[7] = (H[7] + h) >>> 0;
+        }
+        const out = new Uint8Array(32);
+        const outDv = new DataView(out.buffer);
+        for (let i = 0; i < 8; i++) outDv.setUint32(i * 4, H[i], false);
+        return out;
+      }
+
+      function hmacSha256(key, msg) {
+        let k = key.length > 64 ? sha256(key) : key;
+        const ipad = new Uint8Array(64 + msg.length);
+        const opad = new Uint8Array(64 + 32);
+        for (let i = 0; i < 64; i++) {
+          const kb = i < k.length ? k[i] : 0;
+          ipad[i] = kb ^ 0x36;
+          opad[i] = kb ^ 0x5c;
+        }
+        ipad.set(msg, 64);
+        opad.set(sha256(ipad), 64);
+        return sha256(opad);
+      }
+
+      function b64ToBytes(b64) {
+        const bin = atob(b64);
+        const arr = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+        return arr;
+      }
+
+      function decryptEnvelope(env, key) {
+        const nonce = b64ToBytes(env.nonce);
+        const tag = b64ToBytes(env.tag);
+        const ct = b64ToBytes(env.payload);
+        const macInput = new Uint8Array(nonce.length + ct.length);
+        macInput.set(nonce, 0);
+        macInput.set(ct, nonce.length);
+        const expected = hmacSha256(key, macInput);
+        let diff = 0;
+        for (let i = 0; i < 32; i++) diff |= (expected[i] ^ tag[i]);
+        if (diff !== 0) throw new Error("HMAC integrity mismatch on " + env.asset);
+
+        const out = new Uint8Array(ct.length);
+        const blockIn = new Uint8Array(key.length + nonce.length + 4);
+        blockIn.set(key, 0);
+        blockIn.set(nonce, key.length);
+        const ctrOff = key.length + nonce.length;
+        let counter = 0;
+        for (let off = 0; off < ct.length; off += 32) {
+          blockIn[ctrOff] = (counter >>> 24) & 0xff;
+          blockIn[ctrOff + 1] = (counter >>> 16) & 0xff;
+          blockIn[ctrOff + 2] = (counter >>> 8) & 0xff;
+          blockIn[ctrOff + 3] = counter & 0xff;
+          const ks = sha256(blockIn);
+          const end = Math.min(32, ct.length - off);
+          for (let i = 0; i < end; i++) out[off + i] = ct[off + i] ^ ks[i];
+          counter++;
+        }
+        return new TextDecoder("utf-8").decode(out);
+      }
+
+      async function boot() {
+        const bootMeta = JSON.parse(document.getElementById("__vault_boot__").textContent);
+        const masked = b64ToBytes(bootMeta.k);
+        const seed = b64ToBytes(bootMeta.m);
+        const sessionKey = new Uint8Array(32);
+        for (let i = 0; i < 32; i++) sessionKey[i] = masked[i] ^ seed[i];
+
+        const statusEl = document.getElementById("vault-status");
+        const fetchAndDecrypt = async (name) => {
+          const r = await fetch("/api/secure-asset/" + name, { cache: "no-store" });
+          if (!r.ok) throw new Error("Failed loading encrypted asset: " + name);
+          const env = await r.json();
+          return decryptEnvelope(env, sessionKey);
+        };
+
+        statusEl.textContent = "Decrypting stylesheets, 250 scenarios & architectural diagrams…";
+        const [cssText, bundleText, readmeText, jsText] = await Promise.all([
+          fetchAndDecrypt("styles.css"),
+          fetchAndDecrypt("study_bundle.json"),
+          fetchAndDecrypt("readme.md"),
+          fetchAndDecrypt("app.js"),
+        ]);
+
+        document.getElementById("decrypted-styles").textContent = cssText;
+        window.__ARCHITECT_DATA__ = JSON.parse(bundleText);
+        window.__README_MD__ = readmeText;
+        window.__CRYPTO_INFO__ = { alg: bootMeta.alg, decryptedAssets: 4, verifiedAt: new Date().toISOString() };
+
+        const blob = new Blob([jsText], { type: "text/javascript" });
+        const script = document.createElement("script");
+        script.src = URL.createObjectURL(blob);
+        script.onload = () => {
+          document.getElementById("vault-loader").style.display = "none";
+          document.getElementById("app").style.display = "block";
+          URL.revokeObjectURL(script.src);
+        };
+        document.body.appendChild(script);
+      }
+
+      boot().catch((err) => {
+        const errBox = document.getElementById("vault-error");
+        errBox.style.display = "block";
+        errBox.textContent = "Vault Boot Error: " + (err && err.message ? err.message : String(err));
+      });
+    })();
+  </script>
+</body>
+</html>
