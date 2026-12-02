@@ -9,6 +9,8 @@
   const state = loadProgress();
   let activeTab = state.activeTab || (DATA.sections[0] ? DATA.sections[0].id : "summary");
   let activeVideoBySection = {};
+  let allCourseVideoSelected = null;
+  let showAllVideos = false;
   let videoPrivacyMode = false;
   let speakingVideoKey = null;
   let activeDiagramBySection = {};
@@ -365,12 +367,18 @@
   }
 
   function renderModuleView(sec) {
+    const allVideosCatalog = DATA.sections.flatMap((s) =>
+      (s.videos || []).map((v, idx) => ({ ...v, _secId: s.id, _secShort: s.short_title, _idx: idx }))
+    );
     const vidIdx = activeVideoBySection[sec.id] || 0;
-    const activeVid = sec.videos[vidIdx] || sec.videos[0];
+    const moduleVid = sec.videos[vidIdx] || sec.videos[0];
+    const activeVid = showAllVideos && allCourseVideoSelected
+      ? (allVideosCatalog.find((v) => v.youtube_id === allCourseVideoSelected) || moduleVid)
+      : moduleVid;
     const diagMode = activeDiagramBySection[sec.id] || "flowchart";
     const embedHost = videoPrivacyMode ? "https://www.youtube-nocookie.com" : "https://www.youtube.com";
     const embedSrc = `${embedHost}/embed/${activeVid.youtube_id}?rel=0&modestbranding=1&playsinline=1`;
-    const isSpeaking = speakingVideoKey === `${sec.id}:${activeVid.youtube_id}`;
+    const isSpeaking = speakingVideoKey === `${activeVid._secId || sec.id}:${activeVid.youtube_id}`;
 
     const sectionQuestions = DATA.questions.filter((q) => q.section === sec.id);
 
@@ -411,10 +419,13 @@
         <div class="section-header">
           <h2>🎬 Official YouTube Videos &amp; Official Content Synopsis</h2>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn btn-sm ${showAllVideos ? "btn-primary" : ""}" data-action="toggle-all-videos">
+              ${showAllVideos ? "📚 All 12 Videos: ON" : "📚 All 12 Course Videos"}
+            </button>
             <button class="btn btn-sm ${videoPrivacyMode ? "btn-primary" : ""}" data-action="toggle-video-privacy" title="Switch between youtube.com and youtube-nocookie.com embed hosts">
               ${videoPrivacyMode ? "🛡 Privacy Embed: ON" : "🌐 Standard Embed"}
             </button>
-            <button class="btn btn-sm ${isSpeaking ? "btn-primary" : ""}" data-action="speak-synopsis" data-sec="${sec.id}" data-vid="${activeVid.youtube_id}">
+            <button class="btn btn-sm ${isSpeaking ? "btn-primary" : ""}" data-action="speak-synopsis" data-sec="${activeVid._secId || sec.id}" data-vid="${activeVid.youtube_id}">
               ${isSpeaking ? "⏹ Stop Audio Briefing" : "🔊 Audio Briefing"}
             </button>
             <a class="btn btn-sm" href="https://www.youtube.com/watch?v=${activeVid.youtube_id}" target="_blank" rel="noopener noreferrer">
@@ -435,11 +446,18 @@
                 </iframe>
               </div>
               <div class="video-playlist">
-                ${sec.videos.map((v, i) => `
-                  <button class="video-chip ${i === vidIdx ? "active" : ""}" data-action="select-video" data-sec="${sec.id}" data-idx="${i}">
-                    ▶ Video ${i + 1}: ${escHtml(v.title.slice(0, 44))}${v.title.length > 44 ? "…" : ""}
-                  </button>
-                `).join("")}
+                ${showAllVideos
+                  ? allVideosCatalog.map((v, i) => `
+                      <button class="video-chip ${v.youtube_id === activeVid.youtube_id ? "active" : ""}" data-action="select-any-video" data-vid="${v.youtube_id}">
+                        ▶ ${i + 1}. [${escHtml(v._secShort)}] ${escHtml(v.title.slice(0, 32))}${v.title.length > 32 ? "…" : ""}
+                      </button>
+                    `).join("")
+                  : sec.videos.map((v, i) => `
+                      <button class="video-chip ${i === vidIdx ? "active" : ""}" data-action="select-video" data-sec="${sec.id}" data-idx="${i}">
+                        ▶ Video ${i + 1}: ${escHtml(v.title.slice(0, 44))}${v.title.length > 44 ? "…" : ""}
+                      </button>
+                    `).join("")
+                }
               </div>
             </div>
 
@@ -759,7 +777,24 @@
       btn.addEventListener("click", () => {
         if (window.speechSynthesis) window.speechSynthesis.cancel();
         speakingVideoKey = null;
+        showAllVideos = false;
         activeVideoBySection[btn.getAttribute("data-sec")] = Number(btn.getAttribute("data-idx"));
+        renderApp();
+      });
+    });
+
+    document.querySelectorAll("[data-action='toggle-all-videos']").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        showAllVideos = !showAllVideos;
+        renderApp();
+      });
+    });
+
+    document.querySelectorAll("[data-action='select-any-video']").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        if (window.speechSynthesis) window.speechSynthesis.cancel();
+        speakingVideoKey = null;
+        allCourseVideoSelected = btn.getAttribute("data-vid");
         renderApp();
       });
     });
